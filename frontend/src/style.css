@@ -1,0 +1,8 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* カスタムスタイル */
+.router-link-active {
+  @apply text-blue-600 bg-blue-50;
+}
