@@ -6,13 +6,6 @@ export const searchController = {
     try {
       const { q: query, platform, limit = 50, offset = 0 } = req.query;
 
-      if (!query || query.trim().length === 0) {
-        return res.status(400).json({
-          error: '検索クエリが必要です',
-          message: 'qパラメータに検索キーワードを指定してください'
-        });
-      }
-
       const options = {
         platform,
         limit: parseInt(limit),

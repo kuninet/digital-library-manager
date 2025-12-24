@@ -23,6 +23,11 @@ export const collectionService = {
     return await Collection.findById(id);
   },
 
+  // 名前でコレクション取得
+  async getCollectionByName(name) {
+    return await Collection.findByName(name);
+  },
+
   // コレクション更新
   async updateCollection(id, collectionData) {
     const collection = await Collection.findById(id);

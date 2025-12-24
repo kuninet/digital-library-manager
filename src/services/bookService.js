@@ -55,16 +55,7 @@ export const bookService = {
       return await Book.findAll(options);
     }
 
-    // 全文検索を試行し、結果がない場合は通常検索にフォールバック
-    try {
-      const ftsResults = await Book.fullTextSearch(query, options);
-      if (ftsResults.length > 0) {
-        return ftsResults;
-      }
-    } catch (error) {
-      console.warn('FTS検索エラー、通常検索にフォールバック:', error.message);
-    }
-
+    // 通常検索を使用（FTSは後で実装）
     return await Book.search(query, options);
   },
 
