@@ -20,7 +20,18 @@ export async function initializeDatabase() {
     db = new sqlite3.Database(DATABASE_PATH);
     
     // Promiseベースのメソッドを追加
-    db.runAsync = promisify(db.run.bind(db));
+    db.runAsync = function(sql, params = []) {
+      return new Promise((resolve, reject) => {
+        db.run(sql, params, function(err) {
+          if (err) {
+            reject(err);
+          } else {
+            resolve({ lastID: this.lastID, changes: this.changes });
+          }
+        });
+      });
+    };
+    
     db.getAsync = promisify(db.get.bind(db));
     db.allAsync = promisify(db.all.bind(db));
 

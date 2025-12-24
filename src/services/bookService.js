@@ -1,94 +1,75 @@
-import { getDatabase } from '../database/connection.js';
+import { Book } from '../models/Book.js';
 
 export const bookService = {
   // 全書籍取得
-  async getAllBooks() {
-    const db = getDatabase();
-    return await db.allAsync('SELECT * FROM books ORDER BY created_at DESC');
+  async getAllBooks(options = {}) {
+    return await Book.findAll(options);
   },
 
   // 書籍作成
   async createBook(bookData) {
-    const db = getDatabase();
-    const {
-      title, authors, platform, platform_id, url, file_path,
-      cover_url, description, published_date, purchase_date,
-      reading_progress, metadata
-    } = bookData;
-
-    const result = await db.runAsync(`
-      INSERT INTO books (
-        title, authors, platform, platform_id, url, file_path,
-        cover_url, description, published_date, purchase_date,
-        reading_progress, metadata, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-    `, [
-      title, authors, platform, platform_id, url, file_path,
-      cover_url, description, published_date, purchase_date,
-      reading_progress || 0, metadata ? JSON.stringify(metadata) : null
-    ]);
-
-    return await this.getBookById(result.lastID);
+    const book = new Book(bookData);
+    return await book.save();
   },
 
   // 書籍詳細取得
   async getBookById(id) {
-    const db = getDatabase();
-    const book = await db.getAsync('SELECT * FROM books WHERE id = ?', [id]);
-    
-    if (book && book.metadata) {
-      try {
-        book.metadata = JSON.parse(book.metadata);
-      } catch (e) {
-        book.metadata = null;
-      }
-    }
-    
-    return book;
+    return await Book.findById(id);
   },
 
   // 書籍更新
   async updateBook(id, bookData) {
-    const db = getDatabase();
-    const {
-      title, authors, platform, platform_id, url, file_path,
-      cover_url, description, published_date, purchase_date,
-      reading_progress, metadata
-    } = bookData;
-
-    const result = await db.runAsync(`
-      UPDATE books SET
-        title = ?, authors = ?, platform = ?, platform_id = ?, url = ?,
-        file_path = ?, cover_url = ?, description = ?, published_date = ?,
-        purchase_date = ?, reading_progress = ?, metadata = ?,
-        updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?
-    `, [
-      title, authors, platform, platform_id, url, file_path,
-      cover_url, description, published_date, purchase_date,
-      reading_progress || 0, metadata ? JSON.stringify(metadata) : null, id
-    ]);
-
-    if (result.changes === 0) {
+    const book = await Book.findById(id);
+    if (!book) {
       return null;
     }
 
-    return await this.getBookById(id);
+    // データを更新
+    Object.assign(book, bookData);
+    return await book.save();
   },
 
   // 書籍削除
   async deleteBook(id) {
-    const db = getDatabase();
-    const result = await db.runAsync('DELETE FROM books WHERE id = ?', [id]);
-    return result.changes > 0;
+    const book = await Book.findById(id);
+    if (!book) {
+      return false;
+    }
+
+    return await book.delete();
   },
 
   // プラットフォームIDによる書籍検索（重複チェック用）
   async findByPlatformId(platform, platformId) {
-    const db = getDatabase();
-    return await db.getAsync(
-      'SELECT * FROM books WHERE platform = ? AND platform_id = ?',
-      [platform, platformId]
-    );
+    return await Book.findByPlatformId(platform, platformId);
+  },
+
+  // プラットフォームによる書籍検索
+  async findByPlatform(platform) {
+    return await Book.findByPlatform(platform);
+  },
+
+  // 検索機能
+  async searchBooks(query, options = {}) {
+    if (!query || query.trim().length === 0) {
+      return await Book.findAll(options);
+    }
+
+    // 全文検索を試行し、結果がない場合は通常検索にフォールバック
+    try {
+      const ftsResults = await Book.fullTextSearch(query, options);
+      if (ftsResults.length > 0) {
+        return ftsResults;
+      }
+    } catch (error) {
+      console.warn('FTS検索エラー、通常検索にフォールバック:', error.message);
+    }
+
+    return await Book.search(query, options);
+  },
+
+  // 統計情報取得
+  async getStats() {
+    return await Book.getStats();
   }
 };
