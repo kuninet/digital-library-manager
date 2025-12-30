@@ -291,4 +291,14 @@ export class Book {
       byPlatform: platformStats
     };
   }
+
+  /**
+   * 全書籍削除
+   */
+  static async deleteAll() {
+    const db = getDatabase();
+    const result = await db.runAsync('DELETE FROM books');
+    
+    return result.changes;
+  }
 }

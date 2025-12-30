@@ -44,7 +44,15 @@
 </template>
 
 <script>
+import { useUIStore } from './stores/ui.js'
+
 export default {
-  name: 'App'
+  name: 'App',
+  setup() {
+    const uiStore = useUIStore()
+    return {
+      uiStore
+    }
+  }
 }
 </script>

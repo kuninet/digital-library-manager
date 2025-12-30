@@ -144,11 +144,89 @@ export const bookController = {
     }
   },
 
+  // 全書籍削除
+  async deleteAllBooks(req, res, next) {
+    try {
+      const { confirm } = req.body;
+      
+      // 確認フラグのチェック
+      if (confirm !== 'DELETE_ALL_BOOKS') {
+        return res.status(400).json({
+          error: '確認が必要です',
+          message: 'すべての書籍を削除するには、confirmフィールドに"DELETE_ALL_BOOKS"を設定してください'
+        });
+      }
+
+      const deletedCount = await bookService.deleteAllBooks();
+      
+      res.json({
+        message: `${deletedCount}冊の書籍をすべて削除しました`,
+        deletedCount
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+
   // 書籍の統計情報取得
   async getBookStats(req, res, next) {
     try {
       const stats = await bookService.getStats();
       res.json(stats);
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  // ファイルダウンロード
+  async downloadFile(req, res, next) {
+    try {
+      const book = await bookService.getBookById(req.params.id);
+      
+      if (!book) {
+        return res.status(404).json({ 
+          error: '書籍が見つかりません',
+          message: `ID ${req.params.id} の書籍は存在しません`
+        });
+      }
+
+      if (!book.file_path) {
+        return res.status(404).json({ 
+          error: 'ファイルが見つかりません',
+          message: 'この書籍にはローカルファイルが関連付けられていません'
+        });
+      }
+
+      const fs = await import('fs');
+      const path = await import('path');
+      
+      // ファイルパスの安全性チェック
+      const filePath = path.resolve(book.file_path);
+      if (!fs.existsSync(filePath)) {
+        return res.status(404).json({ 
+          error: 'ファイルが存在しません',
+          message: 'ファイルシステム上にファイルが見つかりません'
+        });
+      }
+
+      // ファイル名を取得
+      const fileName = path.basename(filePath);
+      
+      // Content-Dispositionヘッダーを設定してダウンロードを促す
+      res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(fileName)}"`);
+      
+      // ファイルの種類に応じてContent-Typeを設定
+      const ext = path.extname(fileName).toLowerCase();
+      if (ext === '.pdf') {
+        res.setHeader('Content-Type', 'application/pdf');
+      } else if (ext === '.epub') {
+        res.setHeader('Content-Type', 'application/epub+zip');
+      } else {
+        res.setHeader('Content-Type', 'application/octet-stream');
+      }
+
+      // ファイルを送信
+      res.sendFile(filePath);
     } catch (error) {
       next(error);
     }

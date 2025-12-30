@@ -21,8 +21,8 @@ apiClient.interceptors.response.use(
 // 書籍API
 export const bookAPI = {
   // 全書籍取得
-  async getAll() {
-    const response = await apiClient.get('/books')
+  async getAll(params = {}) {
+    const response = await apiClient.get('/books', { params })
     return response.data
   },
 
@@ -47,6 +47,14 @@ export const bookAPI = {
   // 書籍削除
   async delete(id) {
     await apiClient.delete(`/books/${id}`)
+  },
+
+  // 全書籍削除
+  async deleteAll() {
+    const response = await apiClient.delete('/books/all', {
+      data: { confirm: 'DELETE_ALL_BOOKS' }
+    })
+    return response.data
   }
 }
 
@@ -103,6 +111,11 @@ export const collectionAPI = {
 
 // インポートAPI（プレースホルダー）
 export const importAPI = {
+  async previewKindleImport(data) {
+    const response = await apiClient.post('/import/kindle/preview', data)
+    return response.data
+  },
+
   async importKindle(data) {
     const response = await apiClient.post('/import/kindle', data)
     return response.data

@@ -1,6 +1,7 @@
 import { kindleImportService } from '../services/kindleImportService.js';
 import { appleBooksImportService } from '../services/appleBooksImportService.js';
 import { csvImportService } from '../services/csvImportService.js';
+import { fileScanService } from '../services/fileScanService.js';
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs/promises';
@@ -34,26 +35,63 @@ const upload = multer({
 
 export const importController = {
   /**
+   * Kindleライブラリプレビュー
+   */
+  async previewKindleImport(req, res, next) {
+    try {
+      const { 
+        useLocalData = true 
+      } = req.body;
+
+      console.log('🔍 Kindleプレビュー開始');
+
+      const options = {
+        useLocalData: useLocalData === true || useLocalData === 'true'
+      };
+
+      const results = await kindleImportService.previewKindleImport(options);
+
+      res.json({
+        message: 'Kindleライブラリプレビューが完了しました',
+        source: 'kindle-preview',
+        results,
+        options,
+        systemInfo: kindleImportService.getSystemInfo()
+      });
+    } catch (error) {
+      console.error('Kindleプレビューエラー:', error);
+      next(error);
+    }
+  },
+
+  /**
    * Kindleライブラリインポート
    */
   async importFromKindle(req, res, next) {
     try {
-      const { credentials = {}, updateExisting = false, includeProgress = true } = req.body;
+      const { 
+        credentials = {}, 
+        updateExisting = false, 
+        includeProgress = true,
+        useLocalData = true 
+      } = req.body;
 
       console.log('🔄 Kindleインポート開始');
 
       const options = {
         updateExisting: updateExisting === true || updateExisting === 'true',
-        includeProgress: includeProgress === true || includeProgress === 'true'
+        includeProgress: includeProgress === true || includeProgress === 'true',
+        useLocalData: useLocalData === true || useLocalData === 'true'
       };
 
-      const results = await kindleImportService.importFromKindle(credentials, options);
+      const results = await kindleImportService.importFromKindle(options);
 
       res.json({
         message: 'Kindleライブラリインポートが完了しました',
         source: 'kindle',
         results,
-        options
+        options,
+        systemInfo: kindleImportService.getSystemInfo()
       });
     } catch (error) {
       console.error('Kindleインポートエラー:', error);
@@ -155,6 +193,43 @@ export const importController = {
   },
 
   /**
+   * フォルダスキャン
+   */
+  async scanFolder(req, res, next) {
+    try {
+      const { folderPath, recursive = true, updateExisting = false, maxDepth = 10 } = req.body;
+
+      if (!folderPath) {
+        return res.status(400).json({
+          error: 'パラメータエラー',
+          message: 'フォルダパスが指定されていません'
+        });
+      }
+
+      console.log(`📁 フォルダスキャン開始: ${folderPath}`);
+
+      const options = {
+        recursive: recursive === true || recursive === 'true',
+        updateExisting: updateExisting === true || updateExisting === 'true',
+        maxDepth: parseInt(maxDepth) || 10
+      };
+
+      const results = await fileScanService.scanFolder(folderPath, options);
+
+      res.json({
+        message: 'フォルダスキャンが完了しました',
+        source: 'folder-scan',
+        folderPath,
+        results,
+        options
+      });
+    } catch (error) {
+      console.error('フォルダスキャンエラー:', error);
+      next(error);
+    }
+  },
+
+  /**
    * CSVテンプレートダウンロード
    */
   async downloadCsvTemplate(req, res, next) {
@@ -177,6 +252,7 @@ export const importController = {
     try {
       const systemInfo = appleBooksImportService.getSystemInfo();
       const appleBooksAccess = await appleBooksImportService.checkDatabaseAccess();
+      const kindleAccess = await kindleImportService.checkDatabaseAccess();
 
       res.json({
         supportedSources: [
@@ -185,14 +261,20 @@ export const importController = {
             displayName: 'Kindle',
             description: 'Amazon Kindleライブラリからのインポート',
             available: true,
-            features: ['ASIN取得', 'タイトル・著者抽出', '読書進捗同期'],
-            notes: ['デモ用モックデータを使用', '実際のKindle APIは認証が必要']
+            localDataAccess: systemInfo.isMacOS && kindleAccess,
+            features: ['ASIN取得', 'タイトル・著者抽出', '読書進捗同期', 'ローカルデータアクセス'],
+            notes: systemInfo.isMacOS 
+              ? kindleAccess 
+                ? ['MacのKindleアプリからローカルデータを取得可能']
+                : ['Kindleアプリのデータが見つかりません', 'モックデータを使用します']
+              : ['macOSでローカルデータアクセス可能', 'その他のOSではモックデータを使用']
           },
           {
             name: 'apple-books',
             displayName: 'Apple Books',
             description: 'Apple Booksライブラリからのインポート',
             available: systemInfo.isMacOS && appleBooksAccess,
+            localDataAccess: systemInfo.isMacOS && appleBooksAccess,
             features: ['ISBN取得', 'タイトル・著者抽出', '購入日取得'],
             notes: systemInfo.isMacOS 
               ? ['macOSのセキュリティ制限により制限される場合があります']
@@ -203,12 +285,14 @@ export const importController = {
             displayName: 'CSV',
             description: 'CSVファイルからのインポート',
             available: true,
+            localDataAccess: false,
             features: ['カスタムフィールド対応', 'バッチインポート', 'バリデーション'],
             notes: ['最大10MBまで', 'UTF-8エンコーディング推奨']
           }
         ],
         systemInfo,
-        appleBooksAccess
+        appleBooksAccess,
+        kindleAccess
       });
     } catch (error) {
       console.error('インポート状態確認エラー:', error);

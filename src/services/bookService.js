@@ -39,6 +39,11 @@ export const bookService = {
     return await book.delete();
   },
 
+  // 全書籍削除
+  async deleteAllBooks() {
+    return await Book.deleteAll();
+  },
+
   // プラットフォームIDによる書籍検索（重複チェック用）
   async findByPlatformId(platform, platformId) {
     return await Book.findByPlatformId(platform, platformId);
