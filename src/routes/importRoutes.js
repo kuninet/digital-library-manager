@@ -1,21 +1,17 @@
 import express from 'express';
-import multer from 'multer';
-import { importController } from '../controllers/importController.js';
+import { importController, upload } from '../controllers/importController.js';
 
 const router = express.Router();
 
-// ファイルアップロード設定
-const upload = multer({
-  dest: 'uploads/temp/',
-  limits: {
-    fileSize: 10 * 1024 * 1024 // 10MB
-  }
-});
-
 // インポート機能
-router.post('/kindle', importController.importKindle);
-router.post('/apple-books', importController.importAppleBooks);
-router.post('/csv', upload.single('csvFile'), importController.importCSV);
-router.post('/scan-folder', importController.scanFolder);
+router.post('/kindle', importController.importFromKindle);
+router.post('/apple-books', importController.importFromAppleBooks);
+router.post('/csv', upload.single('csvFile'), importController.importFromCsv);
+
+// CSVテンプレートダウンロード
+router.get('/csv-template', importController.downloadCsvTemplate);
+
+// インポート機能状態確認
+router.get('/status', importController.getImportStatus);
 
 export default router;
