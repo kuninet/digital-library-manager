@@ -1454,6 +1454,14 @@ export class KindleImportService {
   generateAmazonCoverUrls(asin) {
     if (!asin) return { small: null, medium: null, large: null };
     
+    // 標準的なAmazon ASINの形式をチェック（B + 9文字の英数字）
+    const isValidAsin = /^B[A-Z0-9]{9}$/.test(asin);
+    
+    if (!isValidAsin) {
+      console.log(`⚠️ 無効なASIN形式: ${asin} - 書影URLをスキップします`);
+      return { small: null, medium: null, large: null };
+    }
+    
     // 動作確認済みのAmazon書影URL形式を使用
     const baseUrl = 'https://images-na.ssl-images-amazon.com/images/P';
     
