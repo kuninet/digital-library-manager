@@ -100,19 +100,57 @@
         <h5 class="text-sm font-medium text-gray-900 mb-3">アクション</h5>
         <div class="flex flex-wrap gap-3">
           <!-- プラットフォーム別リンク -->
-          <a
-            v-if="externalLink"
-            :href="externalLink.url"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2"
-            :class="externalLink.buttonClass"
-          >
-            <svg class="w-4 h-4 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-            </svg>
-            {{ externalLink.label }}
-          </a>
+          <div v-if="externalLink">
+            <!-- Kindle以外の場合は通常のリンク -->
+            <a
+              v-if="book.platform !== 'kindle'"
+              :href="externalLink.url"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2"
+              :class="externalLink.buttonClass"
+            >
+              <svg class="w-4 h-4 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+              </svg>
+              {{ externalLink.label }}
+            </a>
+
+            <!-- Kindleの場合は選択ボタン -->
+            <div v-else class="relative">
+              <button
+                @click="showKindleLinkOptions"
+                class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2"
+                :class="externalLink.buttonClass"
+              >
+                <svg class="w-4 h-4 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                </svg>
+                {{ externalLink.label }}
+                <svg class="w-4 h-4 ml-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
+
+              <!-- Kindle選択オプション -->
+              <div
+                v-if="showKindleOptions"
+                class="absolute z-10 mt-2 w-64 bg-white rounded-md shadow-lg ring-1 ring-black ring-opacity-5"
+              >
+                <div class="py-1">
+                  <button
+                    v-for="option in kindleLinkOptions"
+                    :key="option.label"
+                    @click="selectKindleLink(option.url)"
+                    class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
+                  >
+                    <div class="font-medium">{{ option.label }}</div>
+                    <div class="text-xs text-gray-500">{{ option.description }}</div>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
 
           <!-- ローカルファイルダウンロード -->
           <a
@@ -168,6 +206,12 @@ export default {
     }
   },
   emits: ['close', 'edit', 'delete'],
+  data() {
+    return {
+      showKindleOptions: false,
+      kindleLinkOptions: []
+    }
+  },
   computed: {
     platformLabel() {
       const labels = {
@@ -251,14 +295,100 @@ export default {
       }
       
       if (this.book.platform_id) {
-        // Kindle Cloud Reader URL
-        return `https://read.amazon.com/kp/embed?asin=${this.book.platform_id}`
+        // ジャンルやタイトルから漫画かどうかを判定
+        const isManga = this.detectManga(this.book)
+        
+        if (isManga) {
+          // 漫画用のKindle Cloud Reader URL
+          return `https://read.amazon.co.jp/manga/${this.book.platform_id}`
+        } else {
+          // 本用のKindle Cloud Reader URL
+          return `https://read.amazon.co.jp/?asin=${this.book.platform_id}`
+        }
       }
       
       // フォールバック: Amazon検索
       const searchQuery = encodeURIComponent(`${this.book.title} ${this.book.authors}`)
       return `https://www.amazon.co.jp/s?k=${searchQuery}&i=digital-text`
     },
+
+    detectManga(book) {
+      // メタデータのジャンル情報をチェック
+      if (book.metadata) {
+        const metadata = typeof book.metadata === 'string' 
+          ? JSON.parse(book.metadata) 
+          : book.metadata
+        
+        if (metadata.genre) {
+          const genre = metadata.genre.toLowerCase()
+          if (genre.includes('漫画') || genre.includes('manga') || genre.includes('comic')) {
+            return true
+          }
+        }
+        
+        if (metadata.categories && Array.isArray(metadata.categories)) {
+          const categories = metadata.categories.join(' ').toLowerCase()
+          if (categories.includes('漫画') || categories.includes('manga') || categories.includes('comic')) {
+            return true
+          }
+        }
+      }
+      
+      // タイトルから推測
+      const title = book.title.toLowerCase()
+      const mangaKeywords = ['漫画', 'マンガ', 'manga', 'comic', 'コミック']
+      
+      for (const keyword of mangaKeywords) {
+        if (title.includes(keyword)) {
+          return true
+        }
+      }
+      
+      // デフォルトは本として扱う
+      return false
+    },
+
+    // 手動でリンクタイプを選択する機能
+    showKindleLinkOptions() {
+      if (!this.book.platform_id) return
+      
+      const asin = this.book.platform_id
+      const options = [
+        {
+          label: '本として読む',
+          url: `https://read.amazon.co.jp/?asin=${asin}`,
+          description: '通常の書籍用リーダー'
+        },
+        {
+          label: '漫画として読む', 
+          url: `https://read.amazon.co.jp/manga/${asin}`,
+          description: '漫画専用リーダー'
+        }
+      ]
+      
+      // 選択ダイアログを表示
+      this.kindleLinkOptions = options
+      this.showKindleOptions = true
+    },
+
+    selectKindleLink(url) {
+      this.showKindleOptions = false
+      window.open(url, '_blank')
+    },
+
+    // クリック外でオプションを閉じる
+    handleDocumentClick(event) {
+      if (this.showKindleOptions && !event.target.closest('.relative')) {
+        this.showKindleOptions = false
+      }
+    }
+  },
+  mounted() {
+    document.addEventListener('click', this.handleDocumentClick)
+  },
+  beforeUnmount() {
+    document.removeEventListener('click', this.handleDocumentClick)
+  }
 
     generateAppleBooksLink() {
       if (this.book.url) {

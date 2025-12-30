@@ -23,18 +23,14 @@ export const useBooksStore = defineStore('books', {
 
   getters: {
     filteredBooks: (state) => {
-      let filtered = state.books
-
-      // 検索フィルタ
+      // 検索クエリがある場合は、サーバーサイド検索結果をそのまま返す
       if (state.searchQuery) {
-        const query = state.searchQuery.toLowerCase()
-        filtered = filtered.filter(book => 
-          book.title.toLowerCase().includes(query) ||
-          book.authors.toLowerCase().includes(query)
-        )
+        return state.books
       }
 
-      // プラットフォームフィルタ
+      let filtered = state.books
+
+      // プラットフォームフィルタ（検索時以外）
       if (state.selectedPlatform) {
         filtered = filtered.filter(book => book.platform === state.selectedPlatform)
       }
@@ -111,8 +107,38 @@ export const useBooksStore = defineStore('books', {
       this.currentPage = 1
       this.pagination.offset = 0
       
-      // クライアントサイド検索を使用（サーバーサイド検索も可能）
-      // await this.fetchBooks({ search: query })
+      // サーバーサイド検索を使用（全書籍を対象）
+      if (query.trim()) {
+        await this.fetchBooksWithSearch(query.trim())
+      } else {
+        await this.fetchBooks()
+      }
+    },
+
+    async fetchBooksWithSearch(query) {
+      this.loading = true
+      this.error = null
+
+      try {
+        const params = {
+          q: query,
+          platform: this.selectedPlatform,
+          limit: this.pagination.limit,
+          offset: this.pagination.offset
+        }
+
+        const response = await bookAPI.search(params)
+        
+        this.books = response.results || []
+        this.totalBooks = response.count || 0
+        this.pagination.hasMore = response.hasMore || false
+
+      } catch (error) {
+        this.error = error.response?.data?.message || error.message || '検索に失敗しました'
+        console.error('検索エラー:', error)
+      } finally {
+        this.loading = false
+      }
     },
 
     async filterByPlatform(platform) {

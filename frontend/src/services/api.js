@@ -55,6 +55,12 @@ export const bookAPI = {
       data: { confirm: 'DELETE_ALL_BOOKS' }
     })
     return response.data
+  },
+
+  // 書籍検索
+  async search(params = {}) {
+    const response = await apiClient.get('/search', { params })
+    return response.data
   }
 }
 
