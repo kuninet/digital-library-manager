@@ -1140,12 +1140,19 @@ export class KindleImportService {
    */
   async createKindleBook(kindleBook, includeProgress) {
     try {
+      // Amazon書影の直接URLを生成
+      const coverUrls = this.generateAmazonCoverUrls(kindleBook.asin);
+
       const bookData = {
         title: kindleBook.title,
         authors: kindleBook.authors.join(', '),
         platform: 'kindle',
         platform_id: kindleBook.asin,
         url: `https://read.amazon.com/kp/embed?asin=${kindleBook.asin}`,
+        cover_url: coverUrls.large,
+        cover_small: coverUrls.small,
+        cover_medium: coverUrls.medium,
+        cover_large: coverUrls.large,
         description: kindleBook.description || null,
         published_date: kindleBook.publishDate || null,
         purchase_date: kindleBook.purchaseDate || null,
@@ -1164,6 +1171,7 @@ export class KindleImportService {
       };
 
       await bookService.createBook(bookData);
+      console.log(`📸 書影URL設定: ${kindleBook.title} - ${coverUrls.medium}`);
     } catch (error) {
       throw new Error(`新規Kindle書籍作成エラー: ${error.message}`);
     }
@@ -1179,9 +1187,25 @@ export class KindleImportService {
     try {
       const existingMetadata = JSON.parse(existingBook.metadata || '{}');
       
+      // 書影がない場合はAmazon書影URLを生成
+      let coverUrls = {
+        small: existingBook.cover_small,
+        medium: existingBook.cover_medium,
+        large: existingBook.cover_large
+      };
+
+      if (!existingBook.cover_url && !existingBook.cover_large) {
+        coverUrls = this.generateAmazonCoverUrls(kindleBook.asin);
+        console.log(`📸 書影URL設定 (更新): ${kindleBook.title} - ${coverUrls.medium}`);
+      }
+      
       const updateData = {
         title: kindleBook.title,
         authors: kindleBook.authors.join(', '),
+        cover_url: coverUrls.large || existingBook.cover_url,
+        cover_small: coverUrls.small || existingBook.cover_small,
+        cover_medium: coverUrls.medium || existingBook.cover_medium,
+        cover_large: coverUrls.large || existingBook.cover_large,
         description: kindleBook.description || existingBook.description,
         published_date: kindleBook.publishDate || existingBook.published_date,
         purchase_date: kindleBook.purchaseDate || existingBook.purchase_date,
@@ -1421,6 +1445,23 @@ export class KindleImportService {
       console.error('Kindle認証エラー:', error.message);
       return false;
     }
+  }
+  /**
+   * Amazon書影URLを生成
+   * @param {string} asin - Amazon ASIN
+   * @returns {Object} 書影URL（small, medium, large）
+   */
+  generateAmazonCoverUrls(asin) {
+    if (!asin) return { small: null, medium: null, large: null };
+    
+    // 動作確認済みのAmazon書影URL形式を使用
+    const baseUrl = 'https://images-na.ssl-images-amazon.com/images/P';
+    
+    return {
+      small: `${baseUrl}/${asin}.01._SX160_.jpg`,
+      medium: `${baseUrl}/${asin}.01._SX300_.jpg`, 
+      large: `${baseUrl}/${asin}.01._SX500_.jpg`
+    };
   }
 }
 

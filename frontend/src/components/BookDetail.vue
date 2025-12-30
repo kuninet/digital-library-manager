@@ -381,14 +381,7 @@ export default {
       if (this.showKindleOptions && !event.target.closest('.relative')) {
         this.showKindleOptions = false
       }
-    }
-  },
-  mounted() {
-    document.addEventListener('click', this.handleDocumentClick)
-  },
-  beforeUnmount() {
-    document.removeEventListener('click', this.handleDocumentClick)
-  }
+    },
 
     generateAppleBooksLink() {
       if (this.book.url) {
@@ -410,10 +403,16 @@ export default {
         return this.book.url
       }
       
-      // フォールバック: BOOK WALKER検索
-      const searchQuery = encodeURIComponent(this.book.title)
+      // BOOK WALKER検索
+      const searchQuery = encodeURIComponent(`${this.book.title} ${this.book.authors}`)
       return `https://bookwalker.jp/search/?word=${searchQuery}`
     }
+  },
+  mounted() {
+    document.addEventListener('click', this.handleDocumentClick)
+  },
+  beforeUnmount() {
+    document.removeEventListener('click', this.handleDocumentClick)
   }
 }
 </script>
