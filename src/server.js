@@ -8,6 +8,7 @@ import collectionRoutes from './routes/collectionRoutes.js';
 import importRoutes from './routes/importRoutes.js';
 import coverRoutes from './routes/coverRoutes.js';
 import searchRoutes from './routes/searchRoutes.js';
+import fileScanRoutes from './routes/fileScanRoutes.js';
 
 // 環境変数の読み込み
 dotenv.config();
@@ -29,6 +30,7 @@ app.use('/api/collections', collectionRoutes);
 app.use('/api/import', importRoutes);
 app.use('/api/covers', coverRoutes);
 app.use('/api/search', searchRoutes);
+app.use('/api/file-scan', fileScanRoutes);
 
 // ヘルスチェック
 app.get('/api/health', (req, res) => {
