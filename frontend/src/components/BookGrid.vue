@@ -48,7 +48,7 @@
       </slot>
     </div>
 
-    <!-- 書籍グリッド -->
+    <!-- 書籍表示 -->
     <div v-else>
 
       <!-- 統計情報 -->
@@ -69,9 +69,21 @@
 
       <!-- グリッド表示 -->
       <div 
+        v-if="viewMode === 'grid'"
         class="grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
       >
         <BookCard
+          v-for="book in books"
+          :key="book.id"
+          :book="book"
+          @click="handleBookClick"
+          @favorite-toggle="handleFavoriteToggle"
+        />
+      </div>
+
+      <!-- リスト表示 -->
+      <div v-else-if="viewMode === 'list'" class="space-y-4">
+        <BookListItem
           v-for="book in books"
           :key="book.id"
           :book="book"
@@ -105,11 +117,20 @@
 
 <script>
 import BookCard from './BookCard.vue'
+import BookListItem from './BookListItem.vue'
+import { useUIStore } from '../stores/ui.js'
 
 export default {
   name: 'BookGrid',
   components: {
-    BookCard
+    BookCard,
+    BookListItem
+  },
+  setup() {
+    const uiStore = useUIStore()
+    return {
+      uiStore
+    }
   },
   props: {
     books: {
@@ -165,6 +186,10 @@ export default {
     platformCount() {
       const platforms = new Set(this.books.map(book => book.platform))
       return platforms.size
+    },
+
+    viewMode() {
+      return this.uiStore.viewMode
     }
   },
   mounted() {
